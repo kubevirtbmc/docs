@@ -21,6 +21,8 @@ KubeVirtBMC provides:
 * IPMI support for power management and boot configuration
 * Redfish protocol support (based on CSDL v1.16.1)
 * Virtual media support for ISO image attachment
+* Guest operating system information
+* CPU, memory, and SimpleStorage disk inventory
 * Designed for integration with existing provisioning pipelines
 
 ## Quick Links

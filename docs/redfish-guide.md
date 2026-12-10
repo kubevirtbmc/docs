@@ -130,6 +130,18 @@ curl -H "X-Auth-Token: $TOKEN" \
     http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1 | jq
 ```
 
+The `PowerState` field in the response can contain:
+
+| Value | Description |
+|-------|-------------|
+| `On` | The system is powered on |
+| `Off` | The system is powered off |
+| `PoweringOn` | The system is transitioning to on |
+| `PoweringOff` | The system is transitioning to off |
+| `Paused` | The system is paused |
+
+If the power state cannot be determined, `PowerState` is omitted from the response.
+
 ### Power On
 
 ```bash
@@ -467,6 +479,101 @@ curl -s -H "X-Auth-Token: $TOKEN" \
 `UUID` and `SerialNumber` mirror the VM's SMBIOS identity — `spec.template.spec.domain.firmware.uuid` and `.serial` — which is what the guest OS reports through `dmidecode -s system-uuid` and `dmidecode -s system-serial-number`. KubeVirt fills both fields when the VM is created unless you set them yourself.
 
 When `firmware.uuid` is empty the BMC falls back to KubeVirt's legacy UUID derived from the VM name (and to the null UUID if the value is not a valid UUID); an empty `firmware.serial` falls back to the VM's Kubernetes UID. The [IPMI FRU](ipmi-guide.md#fru-inventory) reports the same serial.
+
+### Processor and Memory Summary
+
+Query the processor and memory fields on the ComputerSystem resource:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1 \
+    | jq '{ProcessorSummary, MemorySummary}'
+```
+
+Example for a VM with one vCPU and 2 GiB of guest memory:
+
+```json
+{
+  "ProcessorSummary": {
+    "Count": 1,
+    "CoreCount": 1,
+    "LogicalProcessorCount": 1,
+    "Model": "host-model"
+  },
+  "MemorySummary": {
+    "TotalSystemMemoryGiB": 2
+  }
+}
+```
+
+`ProcessorSummary.Model` is included when a CPU model is available. `MemorySummary.TotalSystemMemoryGiB` is omitted when guest memory cannot be determined.
+
+!!! note "Stopped VMs with instance types"
+
+    Expanding CPU and memory supplied by instancetype or preference references is not currently supported for stopped VMs. The summary fields for those VMs may be incomplete.
+
+### Guest Operating System
+
+Get guest operating system details:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/OperatingSystem | jq
+```
+
+Example response:
+
+```json
+{
+  "@odata.id": "/redfish/v1/Systems/1/OperatingSystem",
+  "@odata.type": "#OperatingSystem.v1_0_1.OperatingSystem",
+  "Id": "1",
+  "Name": "Fedora 32 (Cloud Edition)",
+  "Kernel": {
+    "Release": "5.6.6-300.fc32.x86_64",
+    "Version": "#1 SMP Tue Apr 21 13:44:19 UTC 2020",
+    "Machine": "x86_64"
+  }
+}
+```
+
+Guest OS details require a running QEMU guest agent. When no VMI exists or guest-agent information is unavailable, the endpoint returns the base resource and omits the guest-specific name and kernel fields.
+
+### Simple Storage
+
+List simple storage resources:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/SimpleStorage | jq
+```
+
+The collection links to the VM's storage resource at `/redfish/v1/Systems/1/SimpleStorage/1`. Query its attached devices:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/SimpleStorage/1 | jq
+```
+
+Example device list for a VM with a 10 GiB DataVolume-backed block disk:
+
+```json
+{
+  "Id": "1",
+  "Name": "Simple Storage",
+  "Devices": [
+    {
+      "Name": "rootdisk",
+      "CapacityBytes": 10737418240,
+      "Status": {
+        "State": "Enabled"
+      }
+    }
+  ]
+}
+```
+
+Available non-optical disks report `Status.State` as `Enabled`. `CapacityBytes` is omitted when the size cannot be determined. CD-ROMs and installer ISO images are not included in SimpleStorage; use the [Virtual Media Guide](virtual-media.md) to inspect and manage those devices.
 
 ### Get Manager Information
 
