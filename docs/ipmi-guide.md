@@ -312,6 +312,8 @@ ipmitool -I lanplus -U "$USERNAME" -P "$PASSWORD" -H "$HOSTNAME" chassis bootdev
 
 When using one-shot boot override (the default without `options=persistent`), the VM boots from the specified device once, then KubeVirtBMC restores the VM's default boot order. This restore is tied to VMI recreation: by default, an in-guest reboot restarts the guest inside the existing VirtualMachineInstance (VMI), which keeps the boot order it was created with. So if the guest OS reboots itself (e.g., after completing an OS installation), the VM boots from the override device again instead of the default boot order — and a one-shot override set on a running VM is ignored entirely by an in-guest reboot, since it only exists in the VM template.
 
+When `options=efiboot` changes the firmware for a one-shot, KubeVirtBMC also restores the complete original bootloader when the override is consumed or cleared, including an originally omitted bootloader. Without a firmware change, later firmware edits are left untouched.
+
 Setting the KubeVirt VirtualMachine's `rebootPolicy` to `Terminate` makes guest reboots terminate the VMI, so the VM controller recreates it from the current template and in-guest reboots behave the same as BMC-initiated power actions.
 
 !!! note "KubeVirt version requirement"

@@ -98,6 +98,10 @@ kubectl get pods -n kubevirtbmc-system
 kubectl get crd virtualmachinebmcs.bmc.kubevirt.io
 ```
 
+!!! note "Upgrade ordering"
+
+    `helm upgrade` does not update CRDs in the chart's `crds/` directory. When upgrading an existing installation, apply the updated VirtualMachineBMC CRD manually before upgrading the chart.
+
 ## Create Your First Virtual BMC
 
 ### Step 1: Create a VirtualMachine

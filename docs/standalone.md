@@ -163,7 +163,7 @@ Delete the file to reset the BMC to its default boot behavior.
 
 !!! note
 
-    One-shot boot restore runs in-process: after a one-shot boot override is consumed (detected via the VMI UID change), the agent patches the original boot order back onto the VM itself. Keep the agent running until the VM has rebooted once, or the restore happens on the next agent start.
+    One-shot boot restore runs in-process: after a one-shot boot override is consumed (detected via the VMI UID change), the agent patches the original boot order back onto the VM itself. If the override changed firmware, the agent also restores the complete original bootloader from the state file. Keep the agent running until the VM has rebooted once, or the restore happens on the next agent start.
 
 ## Differences from Controller-Managed Mode
 
