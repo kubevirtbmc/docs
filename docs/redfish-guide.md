@@ -461,7 +461,7 @@ spec:
 
 !!! warning
 
-    With `rebootPolicy: Terminate`, every in-guest reboot becomes a full VMI recreation, which takes noticeably longer than a normal guest reboot — the virt-launcher pod is recreated and the guest boots from scratch (seconds to minutes, depending on scheduling). KubeVirtBMC itself is unaffected and keeps serving IPMI/Redfish requests, but while the new VMI is starting the VM reports as not ready, so power status reads (`chassis power status`, Redfish `PowerState`) report the host as off. Enable this only when you need boot order changes to apply across in-guest reboots.
+    With `rebootPolicy: Terminate`, every in-guest reboot becomes a full VMI recreation, which takes noticeably longer than a normal guest reboot — the virt-launcher pod is recreated and the guest boots from scratch (seconds to minutes, depending on scheduling). KubeVirtBMC itself is unaffected and keeps serving IPMI/Redfish requests. While the new VMI is starting, Redfish `PowerState` reports `PoweringOn`. With `runStrategy: Always`, `chassis power status` stays `on`; with other run strategies it can report `off` until the VMI is running. Enable this only when you need boot order changes to apply across in-guest reboots.
 
 ### Verify RebootPolicy Feature Gate
 
