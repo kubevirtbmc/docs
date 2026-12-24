@@ -377,6 +377,8 @@ curl -i -X PATCH \
 
 When using `"Once"` for `BootSourceOverrideEnabled`, KubeVirtBMC writes the boot order override to the KubeVirt VirtualMachine's template, and it takes effect the next time a VirtualMachineInstance (VMI) is created. As soon as a new VMI appears, KubeVirtBMC restores the original boot order in the template, completing the one-shot.
 
+If the one-shot also changes `BootSourceOverrideMode`, KubeVirtBMC restores the complete original bootloader when the override is consumed or cleared, including BIOS `useSerial`, EFI `secureBoot` and `persistent`, and an originally omitted bootloader. A target-only override does not restore firmware, so firmware edits made after the override remain intact.
+
 KubeVirt does not live-apply template changes to a running VMI, and by default an in-guest reboot does not recreate the VMI either — the guest simply restarts with the configuration the VMI was created with. This has two consequences:
 
 - A one-shot override set on a running VM is ignored by an in-guest reboot: the override only exists in the template, so the VM boots from its default devices. Only a BMC-initiated reset or power cycle applies it.
