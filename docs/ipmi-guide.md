@@ -77,7 +77,7 @@ ipmitool -I lanplus -U "$USERNAME" -P "$PASSWORD" -H "$HOSTNAME" power status
 ```
 
 #### **Output:**
-- `Chassis Power is on` - VM is running
+- `Chassis Power is on` - VM is running or paused
 - `Chassis Power is off` - VM is stopped
 
 ### Power On
@@ -122,7 +122,7 @@ Forcefully resets the VM without cutting power, keeping it running.
 
 | Command | Description | Graceful |
 |---------|-------------|----------|
-| `power on` | Start VM | N/A |
+| `power on` | Start VM, or resume it if paused | N/A |
 | `power off` | Force stop VM (immediate) | No |
 | `power soft` | Graceful shutdown via ACPI | Yes |
 | `power cycle` | Force off then on | No |

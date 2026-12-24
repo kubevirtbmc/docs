@@ -33,7 +33,7 @@ rules:
     resources: ["virtualmachines"]
     verbs: ["get", "watch", "update", "patch"]
   - apiGroups: ["subresources.kubevirt.io"]
-    resources: ["virtualmachines/start", "virtualmachines/stop", "virtualmachines/restart"]
+    resources: ["virtualmachines/start", "virtualmachines/stop", "virtualmachines/restart", "virtualmachineinstances/pause", "virtualmachineinstances/unpause"]
     verbs: ["update"]
   - apiGroups: ["kubevirt.io"]
     resources: ["virtualmachineinstances"]
