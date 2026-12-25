@@ -142,6 +142,8 @@ The `PowerState` field in the response can contain:
 
 If the power state cannot be determined, `PowerState` is omitted from the response.
 
+With `runStrategy: Always` (and with `RerunOnFailure` while replacing a failed VMI), a VM that is briefly stopped between restarts reports `On` because KubeVirt starts it again.
+
 ### Power On
 
 ```bash
@@ -540,9 +542,9 @@ Example for a VM with one vCPU and 2 GiB of guest memory:
 
 `ProcessorSummary.Model` is included when a CPU model is available. `MemorySummary.TotalSystemMemoryGiB` is omitted when guest memory cannot be determined.
 
-!!! note "Stopped VMs with instance types"
+!!! note "Stopped VMs with instance types or preferences"
 
-    Expanding CPU and memory supplied by instancetype or preference references is not currently supported for stopped VMs. The summary fields for those VMs may be incomplete.
+    CPU and memory from `instancetype` or `preference` references are not resolved for stopped VMs. With an `instancetype` reference, all `ProcessorSummary` and `MemorySummary` fields are omitted. With only a `preference` reference, the values come from the VM template without applying the preference and may differ from the running VM.
 
 ### Guest Operating System
 
@@ -553,7 +555,7 @@ curl -s -H "X-Auth-Token: $TOKEN" \
     http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/OperatingSystem | jq
 ```
 
-Example response:
+Example response (abridged):
 
 ```json
 {
@@ -569,7 +571,7 @@ Example response:
 }
 ```
 
-Guest OS details require a running QEMU guest agent. When no VMI exists or guest-agent information is unavailable, the endpoint returns the base resource and omits the guest-specific name and kernel fields.
+Guest OS details require a running QEMU guest agent. When no VMI exists or guest-agent information is unavailable, the endpoint returns the base resource: `Name` falls back to `Operating System` and `Kernel` is empty.
 
 ### Simple Storage
 
@@ -605,7 +607,7 @@ Example device list for a VM with a 10 GiB DataVolume-backed block disk:
 }
 ```
 
-Available non-optical disks report `Status.State` as `Enabled`. `CapacityBytes` is omitted when the size cannot be determined. CD-ROMs and installer ISO images are not included in SimpleStorage; use the [Virtual Media Guide](virtual-media.md) to inspect and manage those devices.
+Available non-optical disks report `Status.State` as `Enabled`. `CapacityBytes` is omitted when the size cannot be determined, such as for `containerDisk` volumes, directly referenced PVCs in filesystem mode, and DataVolumes using `spec.pvc` in filesystem mode (the default mode). CD-ROMs and installer ISO images are not included in SimpleStorage; use the [Virtual Media Guide](virtual-media.md) to inspect and manage those devices.
 
 ### Get Manager Information
 
