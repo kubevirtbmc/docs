@@ -130,6 +130,20 @@ curl -H "X-Auth-Token: $TOKEN" \
     http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1 | jq
 ```
 
+The `PowerState` field in the response can contain:
+
+| Value | Description |
+|-------|-------------|
+| `On` | The system is powered on |
+| `Off` | The system is powered off |
+| `PoweringOn` | The system is transitioning to on |
+| `PoweringOff` | The system is transitioning to off |
+| `Paused` | The system is paused |
+
+If the power state cannot be determined, `PowerState` is omitted from the response.
+
+With `runStrategy: Always` (and with `RerunOnFailure` while replacing a failed VMI), a VM that is briefly stopped between restarts reports `On` because KubeVirt starts it again.
+
 ### Power On
 
 ```bash
@@ -449,7 +463,7 @@ spec:
 
 !!! warning
 
-    With `rebootPolicy: Terminate`, every in-guest reboot becomes a full VMI recreation, which takes noticeably longer than a normal guest reboot — the virt-launcher pod is recreated and the guest boots from scratch (seconds to minutes, depending on scheduling). KubeVirtBMC itself is unaffected and keeps serving IPMI/Redfish requests, but while the new VMI is starting the VM reports as not ready, so power status reads (`chassis power status`, Redfish `PowerState`) report the host as off. Enable this only when you need boot order changes to apply across in-guest reboots.
+    With `rebootPolicy: Terminate`, every in-guest reboot becomes a full VMI recreation, which takes noticeably longer than a normal guest reboot — the virt-launcher pod is recreated and the guest boots from scratch (seconds to minutes, depending on scheduling). KubeVirtBMC itself is unaffected and keeps serving IPMI/Redfish requests. While the new VMI is starting, Redfish `PowerState` reports `PoweringOn`. With `runStrategy: Always`, `chassis power status` stays `on`; with other run strategies it can report `off` until the VMI is running. Enable this only when you need boot order changes to apply across in-guest reboots.
 
 ### Verify RebootPolicy Feature Gate
 
@@ -499,6 +513,101 @@ curl -s -H "X-Auth-Token: $TOKEN" \
 `UUID` and `SerialNumber` mirror the VM's SMBIOS identity — `spec.template.spec.domain.firmware.uuid` and `.serial` — which is what the guest OS reports through `dmidecode -s system-uuid` and `dmidecode -s system-serial-number`. KubeVirt fills both fields when the VM is created unless you set them yourself.
 
 When `firmware.uuid` is empty the BMC falls back to KubeVirt's legacy UUID derived from the VM name (and to the null UUID if the value is not a valid UUID); an empty `firmware.serial` falls back to the VM's Kubernetes UID. The [IPMI FRU](ipmi-guide.md#fru-inventory) reports the same serial.
+
+### Processor and Memory Summary
+
+Query the processor and memory fields on the ComputerSystem resource:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1 \
+    | jq '{ProcessorSummary, MemorySummary}'
+```
+
+Example for a VM with one vCPU and 2 GiB of guest memory:
+
+```json
+{
+  "ProcessorSummary": {
+    "Count": 1,
+    "CoreCount": 1,
+    "LogicalProcessorCount": 1,
+    "Model": "host-model"
+  },
+  "MemorySummary": {
+    "TotalSystemMemoryGiB": 2
+  }
+}
+```
+
+`ProcessorSummary.Model` is included when a CPU model is available. `MemorySummary.TotalSystemMemoryGiB` is omitted when guest memory cannot be determined.
+
+!!! note "Stopped VMs with instance types or preferences"
+
+    CPU and memory from `instancetype` or `preference` references are not resolved for stopped VMs. With an `instancetype` reference, all `ProcessorSummary` and `MemorySummary` fields are omitted. With only a `preference` reference, the values come from the VM template without applying the preference and may differ from the running VM.
+
+### Guest Operating System
+
+Get guest operating system details:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/OperatingSystem | jq
+```
+
+Example response (abridged):
+
+```json
+{
+  "@odata.id": "/redfish/v1/Systems/1/OperatingSystem",
+  "@odata.type": "#OperatingSystem.v1_0_1.OperatingSystem",
+  "Id": "1",
+  "Name": "Fedora 32 (Cloud Edition)",
+  "Kernel": {
+    "Release": "5.6.6-300.fc32.x86_64",
+    "Version": "#1 SMP Tue Apr 21 13:44:19 UTC 2020",
+    "Machine": "x86_64"
+  }
+}
+```
+
+Guest OS details require a running QEMU guest agent. When no VMI exists or guest-agent information is unavailable, the endpoint returns the base resource: `Name` falls back to `Operating System` and `Kernel` is empty.
+
+### Simple Storage
+
+List simple storage resources:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/SimpleStorage | jq
+```
+
+The collection links to the VM's storage resource at `/redfish/v1/Systems/1/SimpleStorage/1`. Query its attached devices:
+
+```bash
+curl -s -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/SimpleStorage/1 | jq
+```
+
+Example device list for a VM with a 10 GiB DataVolume-backed block disk:
+
+```json
+{
+  "Id": "1",
+  "Name": "Simple Storage",
+  "Devices": [
+    {
+      "Name": "rootdisk",
+      "CapacityBytes": 10737418240,
+      "Status": {
+        "State": "Enabled"
+      }
+    }
+  ]
+}
+```
+
+Available non-optical disks report `Status.State` as `Enabled`. `CapacityBytes` is omitted when the size cannot be determined, such as for `containerDisk` volumes, directly referenced PVCs in filesystem mode, and DataVolumes using `spec.pvc` in filesystem mode (the default mode). CD-ROMs and installer ISO images are not included in SimpleStorage; use the [Virtual Media Guide](virtual-media.md) to inspect and manage those devices.
 
 ### Get Manager Information
 
