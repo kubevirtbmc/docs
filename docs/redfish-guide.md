@@ -206,7 +206,7 @@ Continues a paused VM from where it stopped. Sending `On` to a paused VM also re
 
 !!! note
 
-    `Pause` and `Resume` succeed if the VM is already in the requested state. They return HTTP **409** if the VM is not running, and the [retryable error](#transitional-vm-state-handling-redfish-retry-signal) while it is still starting. `Pause` returns HTTP **400** if the VM has a liveness probe other than `guestAgentPing`, because KubeVirt cannot pause such a VM.
+    `Pause` and `Resume` succeed if the VM is already in the requested state. They return HTTP **409** if the VM is not running, and the [retryable error](#transitional-vm-state-handling-redfish-retry-signal) while it is still starting. `Pause` returns HTTP **400** if the VM has a liveness probe other than `guestAgentPing`, because KubeVirt cannot pause such a VM. `ResetType@Redfish.AllowableValues` leaves out `Pause` for these VMs.
 
 ### Reset Types
 
