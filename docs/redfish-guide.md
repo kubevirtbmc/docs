@@ -180,15 +180,45 @@ curl -i -X POST \
     -d '{"ResetType":"ForceRestart"}'
 ```
 
+### Pause
+
+```bash
+curl -i -X POST \
+    -H "Content-Type: application/json" \
+    -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/Actions/ComputerSystem.Reset \
+    -d '{"ResetType":"Pause"}'
+```
+
+Freezes the running VM without shutting it down. The guest keeps its memory and state, and `PowerState` reports `Paused`.
+
+### Resume
+
+```bash
+curl -i -X POST \
+    -H "Content-Type: application/json" \
+    -H "X-Auth-Token: $TOKEN" \
+    http://testvm-virtbmc.default.svc.cluster.local/redfish/v1/Systems/1/Actions/ComputerSystem.Reset \
+    -d '{"ResetType":"Resume"}'
+```
+
+Continues a paused VM from where it stopped. Sending `On` to a paused VM also resumes it.
+
+!!! note
+
+    `Pause` and `Resume` succeed if the VM is already in the requested state. They return HTTP **409** if the VM is not running, and the [retryable error](#transitional-vm-state-handling-redfish-retry-signal) while it is still starting. `Pause` returns HTTP **400** if the VM has a liveness probe other than `guestAgentPing`, because KubeVirt cannot pause such a VM. `ResetType@Redfish.AllowableValues` leaves out `Pause` for these VMs.
+
 ### Reset Types
 
 | ResetType | Description | Graceful |
 |-----------|-------------|----------|
-| `On` | Power on | N/A |
+| `On` | Power on, or resume if paused | N/A |
 | `GracefulShutdown` | Shutdown with ACPI | Yes |
 | `ForceOff` | Immediate power off | No |
 | `GracefulRestart` | Restart with ACPI | Yes |
 | `ForceRestart` | Immediate restart | No |
+| `Pause` | Freeze the running VM | N/A |
+| `Resume` | Continue a paused VM | N/A |
 
 ## Transitional VM State Handling (Redfish Retry Signal)
 
